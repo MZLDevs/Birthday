@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Birthday Piano Tiles</title>
+    <style>
+        * { -webkit-tap-highlight-color: transparent; user-select: none; touch-action: manipulation; }
+        
+        body { 
+            margin: 0; 
+            background: linear-gradient(-45deg, #ff9a9e, #fad0c4, #a1c4fd, #c2e9fb);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+            font-family: 'Segoe UI', sans-serif; 
+            display: flex; flex-direction: column; align-items: center; justify-content: center; 
+            height: 100vh; overflow: hidden; color: white; 
+        }
+
+        /* NEW HEADER STYLE */
+        #header-name {
+            font-size: 22px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            text-shadow: 0 0 10px rgba(255, 255, 255, 0.8), 2px 2px #ff4081;
+            letter-spacing: 1px;
+            display: none; /* Hidden until game starts */
+        }
+
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        
+        #game-container { 
+            position: relative; width: 90vw; max-width: 320px; height: 70vh; 
+            background: rgba(255, 255, 255, 0.15); 
+            backdrop-filter: blur(8px);
+            border: 4px solid #fff; border-radius: 20px;
+            overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.2); 
+            display: none; 
+        }
+        
+        .lane { position: absolute; width: 25%; height: 100%; border-right: 1px solid rgba(255,255,255,0.2); box-sizing: border-box; }
+        .tile { position: absolute; width: 25%; height: 130px; background: #ff4081; border-radius: 10px; border: 2px solid white; }
+        .tile.hit { background: rgba(255,255,255,0.4) !important; border: 2px dashed white; }
+        
+        #start-btn { padding: 20px 40px; font-size: 24px; background: white; border: none; border-radius: 50px; color: #ff4081; cursor: pointer; font-weight: bold; box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
+
+        #credits { display: none; text-align: center; padding: 20px; z-index: 10; }
+        .pop-animation { animation: popIn 0.8s ease-out forwards; }
+        @keyframes popIn { 0% { transform: scale(0.5); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+        
+        .birthday-text { font-size: 35px; color: white; text-shadow: 2px 2px #ff4081; animation: bounce 0.6s infinite alternate; }
+        @keyframes bounce { from { transform: translateY(0); } to { transform: translateY(-10px); } }
+        
+        .cake-button {
+            display: inline-block;
+            font-size: 120px;
+            text-decoration: none;
+            cursor: pointer;
+            filter: drop-shadow(0 5px 15px rgba(0,0,0,0.2));
+            animation: pulseCake 1.5s infinite;
+            transition: transform 0.2s;
+        }
+        @keyframes pulseCake {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.15); }
+            100% { transform: scale(1); }
+        }
+
+        canvas#confetti { position: absolute; top: 0; left: 0; pointer-events: none; }
+    </style>
+</head>
+<body>
+
+    <button id="start-btn">START BIRTHDAY PARTY</button>
+    <canvas id="confetti"></canvas>
+
+    <!-- ANDEL DIGITAL GIFT HEADER -->
+    <div id="header-name">Andel Digital Gift</div>
+
+    <div id="game-container">
+        <div class="lane" style="left:0%"></div>
+        <div class="lane" style="left:25%"></div>
+        <div class="lane" style="left:50%"></div>
+        <div class="lane" style="left:75%"></div>
+    </div>
+
+    <div id="credits">
+        <h1 class="birthday-text">HAPPY BIRTHDAY 20TH LOVEY!</h1>
+        <a href="PASTE_YOUR_GOOGLE_DRIVE_VIDEO_LINK_HERE" target="_blank" class="cake-button">🎂</a>
+        <p style="margin-top: 20px; font-weight: bold; color: white; text-shadow: 1px 1px #ff4081; font-size: 18px;">
+            TAP THE CAKE FOR YOUR SURPRISE!
+        </p>
+    </div>
+
+<script>
+// (Previous JavaScript remains the same, just updating the start and end logic)
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function playNote(freq) {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(0.9, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.6);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + 0.6);
+}
+
+const notes = { 'C': 261, 'D': 293, 'E': 329, 'F': 349, 'G': 392, 'A': 440, 'B': 466, 'C2': 523 };
+const songData = [[0,'C'],[1,'C'],[2,'D'],[0,'C'],[3,'F'],[2,'E'],[0,'C'],[1,'C'],[2,'D'],[0,'C'],[3,'G'],[2,'F'],[0,'C'],[1,'C'],[3,'C2'],[2,'A'],[0,'F'],[1,'E'],[3,'D'],[0,'B'],[1,'B'],[2,'A'],[3,'F'],[1,'G'],[0,'F']];
+const container = document.getElementById('game-container');
+const startBtn = document.getElementById('start-btn');
+const headerName = document.getElementById('header-name');
+const credits = document.getElementById('credits');
+let tiles = [], currentIndex = 0, score = 0, gameSpeed = 6.5, isPlaying = false;
+
+function spawnTile() {
+    if (currentIndex >= songData.length) return;
+    const [lane, note] = songData[currentIndex];
+    const tile = document.createElement('div');
+    tile.className = 'tile'; tile.style.left = (lane * 25) + '%';
+    tile.style.top = '-130px'; tile.dataset.note = note;
+    container.appendChild(tile); tiles.push(tile); currentIndex++;
+}
+
+function gameLoop() {
+    if (!isPlaying) return;
+    tiles.forEach((tile) => {
+        let top = parseFloat(tile.style.top); top += gameSpeed; tile.style.top = top + 'px';
+        if (top > container.offsetHeight && !tile.classList.contains('hit')) {
+            isPlaying = false; alert("Oops! Try again!"); location.reload();
+        }
+    });
+    if (currentIndex < songData.length && (tiles.length === 0 || parseFloat(tiles[tiles.length-1].style.top) > 110)) spawnTile();
+    if (score === songData.length) { setTimeout(endGame, 800); } else { requestAnimationFrame(gameLoop); }
+}
+
+function handleInput(e) {
+    e.preventDefault(); const target = e.target;
+    if (target.classList.contains('tile') && !target.classList.contains('hit')) {
+        playNote(notes[target.dataset.note]); target.classList.add('hit'); score++;
+    } else if (target === container || target.classList.contains('lane')) {
+        isPlaying = false; alert("Wrong spot!"); location.reload();
+    }
+}
+
+container.addEventListener('touchstart', handleInput);
+container.addEventListener('mousedown', handleInput);
+
+function endGame() {
+    isPlaying = false;
+    container.style.display = 'none';
+    headerName.style.display = 'none'; // Hide name at very end to focus on cake
+    credits.style.display = 'block';
+    credits.classList.add('pop-animation');
+    startConfetti();
+}
+
+startBtn.addEventListener('click', () => {
+    audioCtx.resume(); isPlaying = true;
+    startBtn.style.display = 'none'; 
+    container.style.display = 'block';
+    headerName.style.display = 'block'; // Show name when game starts
+    gameLoop();
+});
+
+function startConfetti() {
+    const canvas = document.getElementById('confetti');
+    const ctx = canvas.getContext('2d');
+    canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+    let pieces = [];
+    for (let i = 0; i < 120; i++) {
+        pieces.push({ x: Math.random() * canvas.width, y: Math.random() * canvas.height - canvas.height, r: Math.random() * 6 + 4, d: Math.random() * 100, color: `hsl(${Math.random() * 360}, 100%, 50%)`, v: Math.random() * 3 + 2 });
+    }
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        pieces.forEach(p => {
+            ctx.beginPath(); ctx.fillStyle = p.color; ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+            p.y += p.v; if (p.y > canvas.height) p.y = -10;
+        });
+        requestAnimationFrame(draw);
+    }
+    draw();
+}
+</script>
+</body>
+</html>
